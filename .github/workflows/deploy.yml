@@ -38,38 +38,11 @@ on:
         description: "Optional: Enter a specific UUID for this run (leave blank to generate a random one)"
         required: false
         default: ""
-      placement_mode:
-        description: "Optional: Worker Placement — off / smart / region / host / hostname"
+      enable_gemini:
+        description: "Unlock Google AI Studio & Gemini (uses GCP US placement - note: ping may be slightly higher)"
         required: false
-        type: choice
-        options:
-          - off
-          - smart
-          - region
-          - host
-          - hostname
-        default: off
-      placement_provider:
-        description: "Only used when placement_mode = region: cloud provider"
-        required: false
-        type: choice
-        options:
-          - aws
-          - gcp
-          - azure
-        default: aws
-      placement_region:
-        description: "Only used when placement_mode = region: region code, e.g. us-east-1 (aws) / us-east4 (gcp) / westeurope (azure)"
-        required: false
-        default: ""
-      placement_host:
-        description: "Only used when placement_mode = host: host:port to probe over TCP, e.g. db.example.com:5432"
-        required: false
-        default: ""
-      placement_hostname:
-        description: "Only used when placement_mode = hostname: hostname to probe over HTTP, e.g. api.example.com"
-        required: false
-        default: ""
+        type: boolean
+        default: false
 
 jobs:
   plan:
@@ -191,50 +164,20 @@ jobs:
           fi
           echo "proxyip=$PROXY_VALUE" >> "$GITHUB_OUTPUT"
 
-      - name: ▶ Resolve Placement Hint
+      - name: ▶ Resolve Placement (Gemini & Google AI Studio)
         id: placementval
         env:
-          INPUT_MODE: ${{ inputs.placement_mode }}
-          INPUT_PROVIDER: ${{ inputs.placement_provider }}
-          INPUT_REGION: ${{ inputs.placement_region }}
-          INPUT_HOST: ${{ inputs.placement_host }}
-          INPUT_HOSTNAME: ${{ inputs.placement_hostname }}
-          SECRET_MODE: ${{ secrets.PLACEMENT_MODE }}
-          SECRET_PROVIDER: ${{ secrets.PLACEMENT_PROVIDER }}
-          SECRET_REGION: ${{ secrets.PLACEMENT_REGION }}
-          SECRET_HOST: ${{ secrets.PLACEMENT_HOST }}
-          SECRET_HOSTNAME: ${{ secrets.PLACEMENT_HOSTNAME }}
+          INPUT_ENABLE: ${{ inputs.enable_gemini }}
+          SECRET_ENABLE: ${{ secrets.ENABLE_GEMINI }}
         run: |
-          MODE="${INPUT_MODE:-$SECRET_MODE}"
-          MODE="${MODE:-off}"
-          case "$MODE" in
-            off|smart|region|host|hostname) ;;
-            *) MODE="off" ;;
-          esac
-
-          PROVIDER="${INPUT_PROVIDER:-$SECRET_PROVIDER}"
-          PROVIDER="${PROVIDER:-aws}"
-          case "$PROVIDER" in
-            aws|gcp|azure) ;;
-            *) PROVIDER="aws" ;;
-          esac
-
-          REGION="${INPUT_REGION:-$SECRET_REGION}"
-          HOST_VALUE="${INPUT_HOST:-$SECRET_HOST}"
-          HOSTNAME_VALUE="${INPUT_HOSTNAME:-$SECRET_HOSTNAME}"
-
           KEY=""
           VALUE=""
-          SUMMARY="off"
+          SUMMARY="Disabled"
 
-          if [ "$MODE" = "smart" ]; then
-            KEY="mode"; VALUE="smart"; SUMMARY="smart"
-          elif [ "$MODE" = "region" ] && [ -n "$REGION" ]; then
-            KEY="region"; VALUE="${PROVIDER}:${REGION}"; SUMMARY="region (${VALUE})"
-          elif [ "$MODE" = "host" ] && [ -n "$HOST_VALUE" ]; then
-            KEY="host"; VALUE="$HOST_VALUE"; SUMMARY="host (${VALUE})"
-          elif [ "$MODE" = "hostname" ] && [ -n "$HOSTNAME_VALUE" ]; then
-            KEY="hostname"; VALUE="$HOSTNAME_VALUE"; SUMMARY="hostname (${VALUE})"
+          if [ "$INPUT_ENABLE" = "true" ] || [ "$SECRET_ENABLE" = "true" ]; then
+            KEY="region"
+            VALUE="gcp:us-central1"
+            SUMMARY="Enabled (Google AI Studio & Gemini support — gcp:us-central1)"
           fi
 
           echo "key=$KEY" >> "$GITHUB_OUTPUT"
@@ -302,7 +245,7 @@ jobs:
             echo "|:-----|:-----|"
             echo "| **PROXYIP** | \`${{ steps.proxyval.outputs.proxyip }}\` |"
             echo "| **UUID** | \`${{ steps.uuidval.outputs.uuid_masked }}\` |"
-            echo "| **Placement** | \`${{ steps.placementval.outputs.summary }}\` |"
+            echo "| **Gemini & AI Studio** | ${{ steps.placementval.outputs.summary }} |"
             echo ""
             echo "### 🔐 Access to panel"
             echo ""
